@@ -200,7 +200,7 @@ canvas.inline{position:static;height:96px}
     <div class="card gOnly" id="resOst"></div>
     <div class="card">
       <h3>About the numbers</h3>
-      <p class="note">Nail sizes, thread lengths, reamers and catalogue lengths are from the maker's Fassier-Duval surgical technique, FD-ST-EN Rev M (Jan 2024): <a href="https://www.orthopediatrics.com/wp-content/uploads/2023/12/FD-ST-EN-revM.pdf" target="_blank" rel="noopener">open the guide</a>. The suggested size is this planner's rule (largest nail whose reamer passes the isthmus) and is yours to change. A drawing on a 2D film does not show rotation. Check every figure against the film and the set in theatre.</p>
+      <p class="note">Nail sizes, thread lengths, reamers and catalogue lengths are from the maker's Fassier-Duval surgical technique, FD-ST-EN Rev M (Jan 2024): <a href="https://www.orthopediatrics.com/wp-content/uploads/2023/12/FD-ST-EN-revM.pdf" target="_blank" rel="noopener">open the guide</a>. The suggested size is this planner's rule (largest nail whose reamer passes the isthmus) and is yours to change. In the femur the male is cut 10–15 mm above the female; that figure is from a technique drawing, not the guide. A drawing on a 2D film does not show rotation. Check every figure against the film and the set in theatre.</p>
     </div>
   </aside>
 </main>
@@ -216,6 +216,8 @@ const NAILS=[
  {d:6.4,code:'064',reamer:'DR164',wire:'2.0',driver:'Rust',fdr:'FDR101',L:15,  S:10, pin:'2.8 mm peg',prox:'2.8',lenL:[412],lenS:[407],lenLON:[401]}
 ];
 const REAM_OVER=0.3, FEMALE_SHORT=7, TIBIA_PROX_MIN=12;
+// Femur: the male is cut 10-15 mm above the female (reserve for growth). Tibia: cut flush.
+const PROUD_MIN=10, PROUD_MAX=15, proud=()=>S.bone==='femur'?PROUD_MAX:0;
 
 /* ---------- State ---------- */
 const $=id=>document.getElementById(id);
@@ -262,7 +264,7 @@ function compute(){
     if(r.epiMm!=null){a='LON';for(const o of opts){if(o==='LON')continue;if(r.nail[o]<=r.epiMm){a=o;break}}}
     r.fixAuto=a;r.fix=opts.includes(S.fix)?S.fix:a;
     r.thread=r.fix==='LON'?0:r.nail[r.fix];
-    if(r.Lmm!=null){r.need=r.Lmm+r.thread;const lens=r.nail['len'+r.fix];r.cat=lens.find(x=>x>=r.need)||null;r.catMax=lens[lens.length-1];r.female=r.Lmm-FEMALE_SHORT}
+    if(r.Lmm!=null){r.need=r.Lmm+r.thread+proud();const lens=r.nail['len'+r.fix];r.cat=lens.find(x=>x>=r.need)||null;r.catMax=lens[lens.length-1];r.female=r.Lmm-FEMALE_SHORT}
     r.catNo=S.bone==='femur'?(r.fix==='LON'?'FDLON-F'+r.nail.code+'-SS':'FD-'+r.nail.code+'('+r.fix+')-SS')
                             :(r.fix==='LON'?'FDLON-T'+r.nail.code+'-SS':'FD-'+r.nail.code+'(SPS)-SS');
   }
@@ -452,7 +454,7 @@ function drawR(R){lastR=R;const z=sizeCanvas(cvR),g=gR;g.setTransform(z.d,0,0,z.
   if(!mm){label(g,'Set the scale to draw the nail',8,16,C.amber);return}
   if(!R.nail||A.ph<2)return;
   const w=Math.max(2,R.nail.d*mm), mw=Math.max(1.2,w*.6), fem=(R.Lmm-FEMALE_SHORT)*mm, tip=(R.fix==='LON'?R.nail.S:R.thread)*mm;
-  const m=A.ph===2?ease(A.t):1, f=A.ph<3?0:A.ph===3?ease(A.t):1, exc=A.ph>=4?0:L*d*.1, shift=(1-m)*(L*d+tip);
+  const m=A.ph===2?ease(A.t):1, f=A.ph<3?0:A.ph===3?ease(A.t):1, exc=A.ph>=4?proud()*mm:L*d*.1, shift=(1-m)*(L*d+tip);
   drawMale(g,cx,y0-exc-shift,yP-shift,tip,w,mw,R.fix);
   if(f>0)drawFemale(g,cx,y0-(1-f)*fem,fem,w);
   label(g,'Ø '+R.nail.d.toFixed(1)+' · '+(R.fix==='L'?'long thread':R.fix==='S'?'short thread':'pin (LON)'),cx+w+10,y0+14,C.cyan);
@@ -464,7 +466,7 @@ function caption(){const R=lastR;if(!R)return;const n=R.ost.length,prox=S.bone==
     'Straighten the pieces over the guide wire and ream'+(R.nail?' with '+R.nail.reamer+' ('+(R.nail.d+REAM_OVER).toFixed(1)+' mm)':'')+'. Do not ream the growth plate.',
     'Male: advance across the osteotomies and fix in the distal epiphysis, all of the thread beyond the growth plate.',
     'Female: cut to ℓ − 7'+(R.female!=null?' = '+R.female.toFixed(0)+' mm':'')+', slide over the male, thread into '+prox+'.',
-    'Cut the male flush at the top. Final position.'];
+    S.bone==='femur'?'Cut the male '+PROUD_MIN+'–'+PROUD_MAX+' mm above the female, not flush: this is the reserve for growth. Final position.':'Cut the male flush at the top. Final position.'];
   $('cap').textContent=T[A.ph];[...$('phBtns').children].forEach((b,i)=>b.classList.toggle('on',i===A.ph));$('playBtn').textContent=A.run?'■ Stop':'▶ Play the surgery'}
 function gotoPh(p){cancelAnimationFrame(A.raf);A.run=false;A.ph=p;A.t=1;if(lastR)drawR(lastR);caption()}
 function play(){if(A.run){gotoPh(4);return}cancelAnimationFrame(A.raf);A.ph=0;A.t=0;A.run=true;let last=performance.now(),hold=0;
@@ -539,7 +541,7 @@ function drawFree(g,R){const F=S.free,k=R.k;g.save();g.translate(V.ox,V.oy);g.sc
     g.strokeStyle=C.amber;g.lineWidth=2;g.setLineDash([6,4]);g.stroke();g.setLineDash([]);if(L.poly)L.pts.forEach((q,i)=>dot(g,toScr(q),i?C.amber:C.white,i?3:6))}
   if(F.nail){const n=F.nail,a=toScr(n.a);if(!n.b)dot(g,a,C.cyan,5);else{const b=toScr(n.b),len=Math.hypot(b.x-a.x,b.y-a.y),nl=R.nail||NAILS.find(x=>x.d===S.size)||NAILS[1],fix=freeFix();
       const pm=k?k*V.s:null,w=pm?Math.max(2,nl.d*pm):6,mw=Math.max(1.2,w*.6),tip=Math.min(len*.5,pm?(fix==='LON'?nl.S:nl[fix])*pm:14),fem=Math.max(4,len-tip-(pm?FEMALE_SHORT*pm:6));
-      g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2);drawMale(g,0,0,len-tip,tip,w,mw,fix);drawFemale(g,0,0,fem,w);g.restore();
+      g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2);drawMale(g,0,pm?-proud()*pm:0,len-tip,tip,w,mw,fix);drawFemale(g,0,0,fem,w);g.restore();
       if(tool==='fnail'){dot(g,a,C.cyan,5);dot(g,b,C.cyan,5)}
       label(g,'Ø '+nl.d.toFixed(1)+(k?' · '+(dist(n.a,n.b)/k).toFixed(0)+' mm':''),Math.max(a.x,b.x)+w+10,(a.y+b.y)/2,C.cyan)}}
   if(F.pin){const p=toScr(F.pin);g.beginPath();g.arc(p.x,p.y,7,0,7);g.fillStyle=C.red;g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();g.beginPath();g.arc(p.x,p.y,2,0,7);g.fillStyle='#fff';g.fill();label(g,'Pin',p.x+12,p.y-12,C.red)}
@@ -551,8 +553,8 @@ function renderFree(R){const c=$('resFree');c.textContent='';c.appendChild(el('h
   const n=F.nail;if(n&&n.b){const nl=R.nail||NAILS.find(x=>x.d===S.size)||NAILS[1],fix=freeFix(),row=el('div','row');row.style.marginTop='8px';row.appendChild(el('label',null,'Distal fixation'));
     const sel=el('select');for(const o of(S.bone==='femur'?['L','S','LON']:['S','LON'])){const op=el('option',null,o==='L'?'Long thread':o==='S'?'Short thread':'Pin (LON)');op.value=o;sel.appendChild(op)}
     sel.value=fix;sel.onchange=()=>{S.fix=sel.value;changed()};row.appendChild(sel);c.appendChild(row);
-    if(R.k){const len=dist(n.a,n.b)/R.k,th=fix==='LON'?0:nl[fix],lens=nl['len'+fix],cat=lens.find(x=>x>=len);
-      kv(c,[['Nail, top to tip',len.toFixed(0)+' mm'],['Diameter',nl.d.toFixed(1)+' mm'],fix==='LON'?['Locking',nl.pin]:['Thread at the tip',th+' mm'],['Female cut (to growth plate − 7)',(len-th-FEMALE_SHORT).toFixed(0)+' mm'],['Implant length',cat?cat+' mm':'too short (max '+lens[lens.length-1]+' mm)',cat?'ok':'bad']]);
+    if(R.k){const len=dist(n.a,n.b)/R.k,th=fix==='LON'?0:nl[fix],lens=nl['len'+fix],need=len+proud(),cat=lens.find(x=>x>=need);
+      kv(c,[['Nail, top to tip',len.toFixed(0)+' mm'],['Diameter',nl.d.toFixed(1)+' mm'],fix==='LON'?['Locking',nl.pin]:['Thread at the tip',th+' mm'],['Female cut (to growth plate − 7)',(len-th-FEMALE_SHORT).toFixed(0)+' mm'],['Needs at least'+(proud()?' (male '+PROUD_MAX+' mm above)':''),need.toFixed(0)+' mm'],['Implant length',cat?cat+' mm':'too short (max '+lens[lens.length-1]+' mm)',cat?'ok':'bad']]);
       c.appendChild(el('p','note','Put the tip where the thread should end in the epiphysis. The thread then starts at the growth plate.'))}
     else c.appendChild(el('p','note','Set the scale to get the nail length in mm.'))}
   else if(F.pieces.length)c.appendChild(el('p','note','When the bone is straight, choose Nail and click the top and the tip.'))}
@@ -591,7 +593,7 @@ function renderResults(R){
       else{r2.push(['Thread length',R.thread+' mm']);
         if(R.epiMm!=null){const left=R.epiMm-R.thread;r2.push(['Thread tip to joint surface',left.toFixed(1)+' mm',left>=0?'ok':'bad'])}}
       r2.push(['Catalogue',R.catNo]);
-      r2.push(['Needs at least',R.need.toFixed(0)+' mm']);
+      r2.push(['Needs at least'+(proud()?' (male '+PROUD_MAX+' mm above)':''),R.need.toFixed(0)+' mm']);
       r2.push(['Implant length',R.cat?R.cat+' mm':'too short (max '+R.catMax+' mm)',R.cat?'ok':'bad']);
       if(S.bone==='tibia')r2.push(['Proximal hole (peg / wire)',R.nail.prox+' mm']);
       kv(b,r2);
